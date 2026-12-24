@@ -1,12 +1,13 @@
 // ==UserScript==
 // @name         Immich: show archived in Recently added
 // @description  Adds an eye toggle next to the Recently added title to show archived items (hidden by default).
-// @version      1.3.0
+// @version      1.3.1
 // @updateURL    https://raw.githubusercontent.com/GerardUmbert/immich-userscripts/main/scripts/immich-recently-added-archived.user.js
 // @downloadURL  https://raw.githubusercontent.com/GerardUmbert/immich-userscripts/main/scripts/immich-recently-added-archived.user.js
 // @include      /^https?:\/\/immich\..*/
 // @run-at       document-start
-// @grant        none
+// @grant        GM_addElement
+// @grant        unsafeWindow
 // ==/UserScript==
 
 // Runs on any site whose host starts with "immich." (for example immich.yourdomain.com).
@@ -23,6 +24,10 @@
 // "timeline" in the month data. Archived thumbnails get Immich's own archive icon in
 // the bottom-right corner. Side effect: the Archive/Unarchive action may show the wrong
 // state until reload.
+//
+// Immich's Content Security Policy blocks <style> elements created by the page, so the badge
+// styles are added with GM_addElement. Using a grant runs the script in Tampermonkey's
+// sandbox, so fetch is wrapped on unsafeWindow, which is the window the web app uses.
 
 (() => {
   'use strict';
@@ -60,8 +65,8 @@
 
   // --- request rewriting ---------------------------------------------------
 
-  const originalFetch = window.fetch;
-  window.fetch = async function (input, init) {
+  const originalFetch = unsafeWindow.fetch;
+  unsafeWindow.fetch = async function (input, init) {
     let rewritten = false;
     try {
       if (PAGE_PATH.test(location.pathname) && isEnabled()) {
@@ -120,8 +125,7 @@
   // mdiArchiveArrowDownOutline from @mdi/js, the icon Immich uses for archived assets
   const ARCHIVE_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="white" d="M20 21H4V10H6V19H18V10H20V21M3 3H21V9H3V3M5 5V7H19V5M10.5 11V14H8L12 18L16 14H13.5V11"/></svg>`;
 
-  const style = document.createElement('style');
-  style.textContent = `
+  const BADGE_CSS = `
     [${MARK}] { position: relative; }
     [${MARK}]::after {
       content: '';
@@ -135,7 +139,7 @@
       background: rgba(0, 0, 0, 0.55) url("data:image/svg+xml,${encodeURIComponent(ARCHIVE_ICON)}") center / 18px no-repeat;
       pointer-events: none;
     }`;
-  document.documentElement.append(style);
+  GM_addElement(document.documentElement, 'style', { textContent: BADGE_CSS });
 
   const markThumbnails = () => {
     if (archivedIds.size === 0) {
